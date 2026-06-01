@@ -17,6 +17,9 @@ const AdminDashboard = () => {
   const [selectedCallId, setSelectedCallId]           = useState('');
   const [assignmentMessage, setAssignmentMessage]     = useState('');
   const [showTaskForm, setShowTaskForm]               = useState(false);
+  const [bulkRows, setBulkRows]                       = useState(null);
+  const [bulkEmployeeId, setBulkEmployeeId]           = useState('');
+  const bulkInputRef = React.useRef();
   const analytics = useMemo(() => getAnalytics(), [getAnalytics]);
   const employees = useMemo(
     () => users
@@ -113,7 +116,7 @@ const AdminDashboard = () => {
     XLSX.writeFile(wb, `call-report-${new Date().toISOString().split('T')[0]}.xlsx`);
   };
 
-  const handleImportFile = (e) => {
+  const handleBulkFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
@@ -121,36 +124,39 @@ const AdminDashboard = () => {
       try {
         const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-        let importedCount = 0;
-
-        rows.forEach((row) => {
-          const task = {
-            employeeId: row['Employee ID'] || row.employeeId || '',
-            employeeName: row['Employee Name'] || row.employeeName || '',
-            customerName: row['Customer Name'] || row.Customer || row.customerName || '',
-            phoneNumber: row['Phone Number'] || row.Phone || row.phoneNumber || '',
-            customerAddress: row['Customer Address'] || row.Address || row.customerAddress || '',
-            extraDetails: row['Extra Details'] || row.Extra || row.extraDetails || '',
-            callType: row['Call Type'] || row.callType || 'inbound',
-            duration: parseInt(row.Duration || row.duration, 10) || 0,
-            status: row.Status || row.status || 'pending',
-            description: row.Description || row.description || '',
-          };
-
-          if (task.customerName || task.phoneNumber || task.customerAddress || task.extraDetails || task.description) {
-            addCall(task);
-            importedCount += 1;
-          }
-        });
-
-        alert(`Successfully imported ${importedCount} task(s).`);
+        const parsed = rows.map((row) => ({
+          customerName:    String(row['Customer Name']    || row.customerName    || ''),
+          phoneNumber:     String(row['Phone Number']     || row.phoneNumber     || ''),
+          customerAddress: String(row['Customer Address'] || row.customerAddress || ''),
+          extraDetails:    String(row['Extra Details']    || row.extraDetails    || ''),
+          callType:        String(row['Call Type']        || row.callType        || 'inbound'),
+          duration:        parseInt(row.Duration          || row.duration,        10) || 0,
+          status:          String(row.Status              || row.status          || 'pending'),
+          description:     String(row.Description         || row.description     || ''),
+        }));
+        setBulkEmployeeId('');
+        setBulkRows(parsed);
       } catch {
-        alert('Import failed. Please verify the file format.');
+        alert('Failed to read file. Please check the format.');
       }
     };
-
     reader.readAsArrayBuffer(file);
     e.target.value = '';
+  };
+
+  const handleBulkConfirm = () => {
+    if (!bulkEmployeeId) { alert('Please select an employee to assign all tasks to.'); return; }
+    const emp = employees.find((e) => e.id === bulkEmployeeId);
+    let count = 0;
+    bulkRows.forEach((row) => {
+      if (row.customerName || row.phoneNumber || row.description) {
+        addCall({ ...row, employeeId: emp.id, employeeName: emp.name });
+        count++;
+      }
+    });
+    setBulkRows(null);
+    setBulkEmployeeId('');
+    alert(`Successfully assigned ${count} task(s) to ${emp.name}.`);
   };
 
   const handleAssignTask = () => {
@@ -187,12 +193,70 @@ const AdminDashboard = () => {
           <h2>Admin Dashboard</h2>
           <p>Manage and analyse all call activity across the organisation</p>
         </div>
-        <button className="btn-primary" onClick={() => setShowTaskForm((prev) => !prev)}>
-          {showTaskForm ? <><X size={16} /> Close Task Form</> : <><Plus size={16} /> Create Task</>}
-        </button>
+        <div className="header-actions">
+          <button className="btn-primary" onClick={() => setShowTaskForm((prev) => !prev)}>
+            {showTaskForm ? <><X size={16} /> Close Task Form</> : <><Plus size={16} /> Create Task</>}
+          </button>
+          <button className="btn-bulk-assign" onClick={() => bulkInputRef.current.click()}>
+            <Upload size={16} /> Bulk Assign
+          </button>
+          <input ref={bulkInputRef} type="file" accept=".xlsx,.xls" style={{ display: 'none' }} onChange={handleBulkFileChange} />
+        </div>
       </div>
 
       {showTaskForm && <CallForm onClose={() => setShowTaskForm(false)} />}
+
+      {bulkRows && (
+        <div className="bulk-modal-overlay">
+          <div className="bulk-modal">
+            <div className="bulk-modal-header">
+              <h3><Upload size={16} /> Bulk Assign Preview</h3>
+              <button className="bulk-modal-close" onClick={() => setBulkRows(null)}><X size={18} /></button>
+            </div>
+            <div className="bulk-modal-employee-bar">
+              <label>Assign all {bulkRows.length} customer(s) to:</label>
+              <select value={bulkEmployeeId} onChange={(e) => setBulkEmployeeId(e.target.value)}>
+                <option value="">— Select Employee —</option>
+                {employees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>{emp.name} ({emp.id})</option>
+                ))}
+              </select>
+            </div>
+            <div className="bulk-table-wrap">
+              <table className="bulk-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Customer Name</th>
+                    <th>Phone</th>
+                    <th>Address</th>
+                    <th>Call Type</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {bulkRows.map((row, i) => (
+                    <tr key={i}>
+                      <td>{i + 1}</td>
+                      <td>{row.customerName || <em>—</em>}</td>
+                      <td>{row.phoneNumber  || <em>—</em>}</td>
+                      <td>{row.customerAddress || <em>—</em>}</td>
+                      <td>{row.callType}</td>
+                      <td>{row.status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="bulk-modal-footer">
+              <button className="btn-export" onClick={handleBulkConfirm}>
+                <UserCheck size={15} /> Confirm &amp; Assign All
+              </button>
+              <button className="btn-cancel" onClick={() => setBulkRows(null)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Summary Cards */}
       <div className="summary-section">
@@ -241,15 +305,6 @@ const AdminDashboard = () => {
           <button className="btn-export" onClick={handleExportReport}>
             <Download size={15} strokeWidth={2.2} /> Export Report
           </button>
-          <div className="filter-group import-group">
-            <label htmlFor="importFile">
-              <Upload size={13} strokeWidth={2.2} /> Import Tasks (Excel)
-            </label>
-            <input id="importFile" type="file" accept=".xlsx,.xls" onChange={handleImportFile} />
-            <small className="import-hint">
-              Columns: Employee ID, Employee Name, Customer Name, Phone Number, Customer Address, Extra Details, Call Type, Duration, Status, Description
-            </small>
-          </div>
         </div>
       </div>
 
