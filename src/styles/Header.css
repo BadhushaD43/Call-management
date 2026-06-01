@@ -1,0 +1,94 @@
+.app-header {
+  background: #ffffff;
+  border-bottom: 2px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 12px rgba(22,163,74,0.10);
+  animation: fadeInDown 0.4s ease;
+}
+
+.header-content {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 14px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.header-left { flex: 1; min-width: 0; }
+
+.app-title {
+  font-size: 20px;
+  font-weight: 800;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--primary-dark);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.title-icon { flex-shrink: 0; color: var(--primary); }
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.user-info { display: flex; align-items: center; gap: 10px; }
+
+.user-avatar {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  background: var(--primary-pale);
+  border: 2px solid var(--border-dark);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--primary-dark);
+  flex-shrink: 0;
+}
+
+.user-name { font-weight: 700; color: var(--text); font-size: 14px; }
+
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  animation: scaleIn 0.4s ease;
+}
+.role-employee { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+.role-manager  { background: #fef9c3; color: #a16207; border: 1px solid #fde047; }
+.role-admin    { background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; }
+
+.btn-logout {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+  color: #fff; padding: 8px 14px; font-size: 13px; font-weight: 600;
+  border: none; border-radius: var(--radius-sm); cursor: pointer;
+  transition: var(--transition); white-space: nowrap;
+}
+.btn-logout:hover { filter: brightness(1.1); transform: translateY(-1px); }
+
+@media (max-width: 768px) {
+  .header-content { padding: 12px 14px; }
+  .app-title { font-size: 16px; }
+  .user-name { display: none; }
+  .header-right { gap: 8px; }
+  .btn-logout span { display: none; }
+}
+@media (max-width: 480px) {
+  .app-title { font-size: 14px; }
+  .role-badge { display: none; }
+}
